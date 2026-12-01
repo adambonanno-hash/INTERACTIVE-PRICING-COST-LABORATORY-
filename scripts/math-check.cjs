@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 function model({ fixed, products }) {
   const annual = products.map(p => {
     const periods = p.billing === 'Monthly subscription' ? 12 : 1;
-    return { revenue: p.price * periods * p.units, variable: p.variable * periods * p.units, contributionPerCustomer: (p.price - p.variable) * periods, units: p.units };
+    const variablePerUnit = p.variable + (p.processing ? p.price * 0.029 + 0.30 : 0);
+    return { revenue: p.price * periods * p.units, variable: variablePerUnit * periods * p.units, contributionPerCustomer: (p.price - variablePerUnit) * periods, units: p.units };
   });
   const units = annual.reduce((n, p) => n + p.units, 0);
   const revenue = annual.reduce((n, p) => n + p.revenue, 0);
@@ -12,12 +13,15 @@ function model({ fixed, products }) {
   return { revenue, variable, profit: revenue - variable - fixed, contribution, breakEven: contribution > 0 ? Math.ceil(fixed / contribution) : null };
 }
 
-const base = model({ fixed: 96_240, products: [{ price: 249, variable: 112.5, units: 120 }] });
+const base = model({ fixed: 96_240, products: [{ price: 249, variable: 105, processing: true, units: 120 }] });
 assert.equal(base.revenue, 29_880);
-assert.equal(base.variable, 13_500);
-assert.equal(base.profit, -79_860);
-assert.equal(base.contribution, 136.5);
+assert.equal(base.variable, 13_502.52);
+assert.equal(base.profit, -79_862.52);
+assert.ok(Math.abs(base.contribution - 136.479) < 1e-9);
 assert.equal(base.breakEven, 706);
+const repriced = model({ fixed: 96_240, products: [{ price: 349, variable: 105, processing: true, units: 120 }] });
+assert.ok(Math.abs(repriced.contribution - 233.579) < 1e-9);
+assert.equal(repriced.breakEven, 413);
 
 const zero = model({ fixed: 5_000, products: [{ price: 80, variable: 80, units: 50 }] });
 assert.equal(zero.contribution, 0);
@@ -35,5 +39,5 @@ assert.equal(monthly.revenue, 1_200);
 assert.equal(monthly.variable, 120);
 assert.equal(monthly.breakEven, 20);
 
-console.log(JSON.stringify({ status: 'passed', cases: ['annual revenue/profit/contribution and BEP rounding','zero contribution yields no finite BEP','negative contribution yields no finite BEP','multi-product contribution weighted by current sales mix','monthly subscription normalized to annual periods'] }, null, 2));
+console.log(JSON.stringify({ status: 'passed', cases: ['annual revenue/profit/contribution and BEP rounding','price changes update percentage-plus-fixed payment fees','zero contribution yields no finite BEP','negative contribution yields no finite BEP','multi-product contribution weighted by current sales mix','monthly subscription normalized to annual periods'] }, null, 2));
 
