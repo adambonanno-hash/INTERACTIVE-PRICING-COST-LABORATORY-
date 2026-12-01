@@ -11,6 +11,11 @@ const path = require('node:path');
   await page.getByRole('heading', { name: /Know your numbers/ }).waitFor();
   if (!(await page.getByText('$239', { exact: true }).count())) throw new Error('Market median was not rendered');
 
+  await page.getByRole('button', { name: /Products & Pricing/ }).click();
+  await page.getByRole('spinbutton', { name: /Price \(USD\)/ }).fill('349');
+  if (!(await page.locator('.productmetrics').innerText()).includes('$234')) throw new Error('Payment fee did not recalculate contribution when price changed');
+  await page.getByRole('button', { name: /Restore starter model/ }).click();
+
   await page.getByRole('button', { name: /Cost Structure/ }).click();
   const initialVariable = await page.locator('.kpi').nth(1).innerText();
   const firstAmount = page.locator('.costcard').first().locator('input[type=number]').first();
